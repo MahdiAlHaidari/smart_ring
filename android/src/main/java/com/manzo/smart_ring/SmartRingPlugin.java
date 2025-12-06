@@ -62,7 +62,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
     
     // Timeout handlers for measurements
     private Handler timeoutHandler = new Handler(Looper.getMainLooper());
-    private static final long MEASUREMENT_TIMEOUT_MS = 90000; // 90 seconds timeout
+    private static final long MEASUREMENT_TIMEOUT_MS = 270000; // 90 seconds timeout
 
     // Retry mechanism
     private int retryCount = 0;
@@ -189,6 +189,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
                 if (bleConnection != null && lastConnectionState == 2) {
                     try {
                         Log.i(TAG, "MANUAL_BATTERY_REQUEST_SENT - User requested battery level");
+                        Log.i("Mahdi", "SEND: queryBattery()");
                         bleConnection.queryBattery();
                         result.success(null);
                     } catch (Exception e) {
@@ -227,6 +228,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
             if (bleConnection != null) {
                 if (isMeasuringTemperature) {
                     try {
+                        Log.i("Mahdi", "SEND: disableTimingTemp()");
                         bleConnection.disableTimingTemp();
                     } catch (Exception e) {
                         Log.e(TAG, "Error disabling temperature: " + e.getMessage());
@@ -235,6 +237,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
                 
                 if (isMeasuringHeartRate) {
                     try {
+                        Log.i("Mahdi", "SEND: stopMeasureHeartRate()");
                         bleConnection.stopMeasureHeartRate();
                     } catch (Exception e) {
                         Log.e(TAG, "Error stopping heart rate: " + e.getMessage());
@@ -243,6 +246,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
 
                 if (isMeasuringHrv) {
                     try {
+                        Log.i("Mahdi", "SEND: stopMeasureHrv()");
                         bleConnection.stopMeasureHrv();
                     } catch (Exception e) {
                         Log.e(TAG, "Error stopping HRV: " + e.getMessage());
@@ -251,6 +255,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
 
                 if (isMeasuringStress) {
                     try {
+                        Log.i("Mahdi", "SEND: stopMeasureStress()");
                         bleConnection.stopMeasureStress();
                     } catch (Exception e) {
                         Log.e(TAG, "Error stopping stress: " + e.getMessage());
@@ -259,6 +264,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
 
                 if (isMeasuringBloodOxygen) {
                     try {
+                        Log.i("Mahdi", "SEND: stopMeasureBloodOxygen()");
                         bleConnection.stopMeasureBloodOxygen();
                     } catch (Exception e) {
                         Log.e(TAG, "Error stopping blood oxygen: " + e.getMessage());
@@ -328,6 +334,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
     private void startListeners() {
         if (bleConnection != null) {
             try {
+                Log.i("Mahdi", "SEND: Setting up listeners (battery, temperature, HRV, heart rate, stress, blood oxygen)");
                 bleConnection.setBatteryListener(batteryListener);
                 bleConnection.setTempChangeListener(temperatureChangeListener);
                 bleConnection.setHrvChangeListener(hrvChangeListener);
@@ -476,6 +483,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
                         String deviceAddress = device.getDevice().getAddress();
                         deviceData.put("name", deviceName != null ? deviceName : "Unknown");
                         deviceData.put("address", deviceAddress != null ? deviceAddress : "");
+                        Log.i("Mahdi", "RECEIVE: onScanning() - Device: " + deviceName + " (" + deviceAddress + ")");
                         sendToFlutter("onDeviceScanned", new JSONObject(deviceData).toString());
                     } catch (Exception e) {
                         Log.e(TAG, "Error processing scanned device: " + e.getMessage());
@@ -484,9 +492,11 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
 
                 @Override
                 public void onScanComplete(List<CRPScanDevice> list) {
+                    Log.i("Mahdi", "RECEIVE: onScanComplete() - Devices found: " + (list != null ? list.size() : 0));
                     sendToFlutter("onScanComplete", "true");
                 }
             };
+            Log.i("Mahdi", "SEND: scanDevice() - Start scanning");
             bleClient.scanDevice(scanCallback, 30000);
         } catch (Exception e) {
             Log.e(TAG, "Error starting scan: " + e.getMessage());
@@ -500,7 +510,9 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
             }
             
             CRPBleDevice bleDevice = bleClient.getBleDevice(deviceAddress);
+            Log.i("Mahdi", "SEND: connect() - Connecting to device: " + deviceAddress);
             bleConnection = bleDevice.connect();
+            Log.i("Mahdi", "SEND: setConnectionStateListener()");
             bleConnection.setConnectionStateListener(bleConnectionStateListener);
             
             // Add connection timeout
@@ -527,6 +539,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
             stopAllMeasurements();
             
             if (bleConnection != null) {
+                Log.i("Mahdi", "SEND: close() - Disconnecting");
                 bleConnection.setConnectionStateListener(null);
                 bleConnection.close();
                 bleConnection = null;
@@ -546,6 +559,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
             isMeasuringTemperature = true;
             sendMeasurementStatusUpdate(); // Send status AFTER setting the flag
             try {
+                Log.i("Mahdi", "SEND: enableTimingTemp()");
                 bleConnection.enableTimingTemp();
                 // Set timeout
                 timeoutHandler.postDelayed(new Runnable() {
@@ -554,6 +568,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
                         if (isMeasuringTemperature) {
                             Log.w(TAG, "Temperature measurement timed out");
                             try {
+                                Log.i("Mahdi", "SEND: disableTimingTemp() - Timeout");
                                 bleConnection.disableTimingTemp();
                             } catch (Exception e) {
                                 Log.e(TAG, "Error disabling temperature timing: " + e.getMessage());
@@ -582,6 +597,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
             isMeasuringHrv = true;
             sendMeasurementStatusUpdate(); // Send status AFTER setting the flag
             try {
+                Log.i("Mahdi", "SEND: startMeasureHrv()");
                 bleConnection.startMeasureHrv();
                 
                 // Set timeout
@@ -591,6 +607,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
                         if (isMeasuringHrv) {
                             Log.w(TAG, "HRV measurement timed out");
                             try {
+                                Log.i("Mahdi", "SEND: stopMeasureHrv() - Timeout");
                                 bleConnection.stopMeasureHrv();
                             } catch (Exception e) {
                                 Log.e(TAG, "Error stopping HRV measurement: " + e.getMessage());
@@ -619,6 +636,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
             isMeasuringHeartRate = true;
             sendMeasurementStatusUpdate(); // Send status AFTER setting the flag
             try {
+                Log.i("Mahdi", "SEND: startMeasureHeartRate()");
                 bleConnection.startMeasureHeartRate();
                 // Set timeout
                 timeoutHandler.postDelayed(new Runnable() {
@@ -627,6 +645,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
                         if (isMeasuringHeartRate) {
                             Log.w(TAG, "Heart rate measurement timed out");
                             try {
+                                Log.i("Mahdi", "SEND: stopMeasureHeartRate() - Timeout");
                                 bleConnection.stopMeasureHeartRate();
                             } catch (Exception e) {
                                 Log.e(TAG, "Error stopping heart rate measurement: " + e.getMessage());
@@ -655,6 +674,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
             isMeasuringStress = true;
             sendMeasurementStatusUpdate(); // Send status AFTER setting the flag
             try {
+                Log.i("Mahdi", "SEND: startMeasureStress()");
                 bleConnection.startMeasureStress();
                 
                 // Set timeout
@@ -664,6 +684,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
                         if (isMeasuringStress) {
                             Log.w(TAG, "Stress measurement timed out");
                             try {
+                                Log.i("Mahdi", "SEND: stopMeasureStress() - Timeout");
                                 bleConnection.stopMeasureStress();
                             } catch (Exception e) {
                                 Log.e(TAG, "Error stopping stress measurement: " + e.getMessage());
@@ -692,6 +713,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
             isMeasuringBloodOxygen = true;
             sendMeasurementStatusUpdate(); // Send status AFTER setting the flag
             try {
+                Log.i("Mahdi", "SEND: startMeasureBloodOxygen()");
                 bleConnection.startMeasureBloodOxygen();
                 
                 // Set timeout
@@ -701,6 +723,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
                         if (isMeasuringBloodOxygen) {
                             Log.w(TAG, "Blood oxygen measurement timed out");
                             try {
+                                Log.i("Mahdi", "SEND: stopMeasureBloodOxygen() - Timeout");
                                 bleConnection.stopMeasureBloodOxygen();
                             } catch (Exception e) {
                                 Log.e(TAG, "Error stopping blood oxygen measurement: " + e.getMessage());
@@ -730,6 +753,8 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
         public void onConnectionStateChange(int state) {
             lastConnectionState = state;
             Log.d(TAG, "Connection state changed to: " + state);
+            String stateName = state == 0 ? "Disconnected" : (state == 1 ? "Connecting" : (state == 2 ? "Connected" : "Unknown"));
+            Log.i("Mahdi", "RECEIVE: onConnectionStateChange() - State: " + state + " (" + stateName + ")");
             switch (state) {
                 case 0: // Disconnected
                     Log.i(TAG, "Device disconnected");
@@ -772,6 +797,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
         @Override
         public void onBattery(int batteryLevel) {
             Log.d(TAG, "Battery level: " + batteryLevel);
+            Log.i("Mahdi", "RECEIVE: onBattery() - Level: " + batteryLevel + "%");
             sendToFlutter("onBattery", String.valueOf(batteryLevel));
 
             if (batteryLevel < 15) {
@@ -789,6 +815,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
         @Override
         public void onRealTimeBattery(int batteryLevel, int chargingStatus) {
             Log.d(TAG, "Real-time battery level: " + batteryLevel + ", charging status: " + chargingStatus);
+            Log.i("Mahdi", "RECEIVE: onRealTimeBattery() - Level: " + batteryLevel + "%, Charging: " + (chargingStatus == 1 ? "Yes" : "No"));
             sendToFlutter("onRealTimeBattery", String.valueOf(batteryLevel));
             
             if (batteryLevel < 15) {
@@ -811,11 +838,13 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
         public void onHrv(int hrvValue) {
             try {
                 Log.d(TAG, "HRV value: " + hrvValue);
+                Log.i("Mahdi", "RECEIVE: onHrv() - Value: " + hrvValue);
                 
                 // Cancel timeout since we got a response
                 timeoutHandler.removeCallbacksAndMessages(null);
                 
                 try {
+                    Log.i("Mahdi", "SEND: stopMeasureHrv() - Auto-stop after receiving data");
                     bleConnection.stopMeasureHrv();
                 } catch (Exception e) {
                     Log.e(TAG, "Error stopping HRV measurement: " + e.getMessage());
@@ -856,17 +885,20 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
         @Override
         public void onHistoryHrv(List<CRPHistoryHrvInfo> list) {
             Log.d(TAG, "History HRV data received");
+            Log.i("Mahdi", "RECEIVE: onHistoryHrv() - Records: " + (list != null ? list.size() : 0));
         }
 
         @Override
         public void onTimingInterval(int interval) {
             Log.d(TAG, "HRV timing interval: " + interval);
+            Log.i("Mahdi", "RECEIVE: onTimingInterval(HRV) - Interval: " + interval);
             sendToFlutter("hrvTimingInterval", String.valueOf(interval));
         }
 
         @Override
         public void onTimingHrv(CRPTimingHrvInfo hrvInfo) {
             Log.d(TAG, "Timing HRV info received");
+            Log.i("Mahdi", "RECEIVE: onTimingHrv() - Info: " + (hrvInfo != null ? hrvInfo.toString() : "null"));
         }
     };
     
@@ -875,6 +907,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
         @Override
         public void onTimingState(boolean state) {
             Log.d(TAG, "Temperature timing state: " + state);
+            Log.i("Mahdi", "RECEIVE: onTimingState(Temperature) - State: " + (state ? "Enabled" : "Disabled"));
             sendToFlutter("temperatureTimingState", String.valueOf(state));
         }
 
@@ -882,8 +915,9 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
         public void onHistoryTempChange(CRPHistoryTempInfo tempInfo) {
             try {
                 List<Float> tempList = tempInfo.getTempList();
-                Log.d(TAG, "Temperature measurement received: " + 
-                      tempList.stream().map(String::valueOf).collect(Collectors.joining(",")));
+                String tempListStr = tempList != null ? tempList.stream().map(String::valueOf).collect(Collectors.joining(",")) : "null";
+                Log.d(TAG, "Temperature measurement received: " + tempListStr);
+                Log.i("Mahdi", "RECEIVE: onHistoryTempChange() - Temperatures: [" + tempListStr + "], Count: " + (tempList != null ? tempList.size() : 0));
 
                 // Cancel timeout since we got a response
                 timeoutHandler.removeCallbacksAndMessages(null);
@@ -899,6 +933,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
                 }
                 
                 try {
+                    Log.i("Mahdi", "SEND: disableTimingTemp() - Auto-stop after receiving data");
                     bleConnection.disableTimingTemp();
                 } catch (Exception e) {
                     Log.e(TAG, "Error disabling temperature timing: " + e.getMessage());
@@ -943,12 +978,14 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
         @Override
         public void onTimingInterval(int interval) {
             Log.d(TAG, "Heart rate timing interval: " + interval);
+            Log.i("Mahdi", "RECEIVE: onTimingInterval(HeartRate) - Interval: " + interval);
             sendToFlutter("heartRateTimingInterval", String.valueOf(interval));
         }
 
         @Override
         public void onRealtimeHeartRate(int heartRate) {
             Log.d(TAG, "Real-time heart rate: " + heartRate);
+            Log.i("Mahdi", "RECEIVE: onRealtimeHeartRate() - Heart rate: " + heartRate + " BPM");
             sendToFlutter("realtimeHeartRate", String.valueOf(heartRate));
         }
 
@@ -956,10 +993,12 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
         public void onHeartRate(int heartRate) {
             try {
                 Log.d(TAG, "Heart rate: " + heartRate);
+                Log.i("Mahdi", "RECEIVE: onHeartRate() - Heart rate: " + heartRate + " BPM");
                 
                 timeoutHandler.removeCallbacksAndMessages(null);
                 
                 try {
+                    Log.i("Mahdi", "SEND: stopMeasureHeartRate() - Auto-stop after receiving data");
                     bleConnection.stopMeasureHeartRate();
                 } catch (Exception e) {
                     Log.e(TAG, "Error stopping heart rate measurement: " + e.getMessage());
@@ -1000,11 +1039,13 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
         @Override
         public void onHistoryHeartRate(List<CRPHistoryHeartRateInfo> list) {
             Log.d(TAG, "History heart rate data received");
+            Log.i("Mahdi", "RECEIVE: onHistoryHeartRate() - Records: " + (list != null ? list.size() : 0));
         }
 
         @Override
         public void onTimingHeartRate(CRPHeartRateInfo heartRateInfo) {
             Log.d(TAG, "Timing heart rate info received");
+            Log.i("Mahdi", "RECEIVE: onTimingHeartRate() - Info: " + (heartRateInfo != null ? heartRateInfo.toString() : "null"));
         }
     };
     
@@ -1013,6 +1054,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
         @Override
         public void onTimingInterval(int interval) {
             Log.d(TAG, "Blood oxygen timing interval: " + interval);
+            Log.i("Mahdi", "RECEIVE: onTimingInterval(BloodOxygen) - Interval: " + interval);
             sendToFlutter("bloodOxygenTimingInterval", String.valueOf(interval));
         }
 
@@ -1020,10 +1062,12 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
         public void onBloodOxygen(int bloodOxygen) {
             try {
                 Log.d(TAG, "Blood oxygen: " + bloodOxygen);
+                Log.i("Mahdi", "RECEIVE: onBloodOxygen() - Blood oxygen: " + bloodOxygen + "%");
                 
                 timeoutHandler.removeCallbacksAndMessages(null);
                 
                 try {
+                    Log.i("Mahdi", "SEND: stopMeasureBloodOxygen() - Auto-stop after receiving data");
                     bleConnection.stopMeasureBloodOxygen();
                 } catch (Exception e) {
                     Log.e(TAG, "Error stopping blood oxygen measurement: " + e.getMessage());
@@ -1066,11 +1110,13 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
         @Override
         public void onHistoryBloodOxygen(List<CRPHistoryBloodOxygenInfo> list) {
             Log.d(TAG, "History blood oxygen data received");
+            Log.i("Mahdi", "RECEIVE: onHistoryBloodOxygen() - Records: " + (list != null ? list.size() : 0));
         }
 
         @Override
         public void onTimingBloodOxygen(CRPTimingBloodOxygenInfo bloodOxygenInfo) {
             Log.d(TAG, "Timing blood oxygen info received");
+            Log.i("Mahdi", "RECEIVE: onTimingBloodOxygen() - Info: " + (bloodOxygenInfo != null ? bloodOxygenInfo.toString() : "null"));
         }
     };
     
@@ -1080,10 +1126,12 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
         public void onStressChange(int stress) {
             try {
                 Log.d(TAG, "Stress level: " + stress);
+                Log.i("Mahdi", "RECEIVE: onStressChange() - Stress: " + stress);
                 
                 timeoutHandler.removeCallbacksAndMessages(null);
                 
                 try {
+                    Log.i("Mahdi", "SEND: stopMeasureStress() - Auto-stop after receiving data");
                     bleConnection.stopMeasureStress();
                 } catch (Exception e) {
                     Log.e(TAG, "Error stopping stress measurement: " + e.getMessage());
@@ -1124,6 +1172,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
         @Override
         public void onHistoryStressChange(List<CRPHistoryStressInfo> list) {
             Log.d(TAG, "History stress data received");
+            Log.i("Mahdi", "RECEIVE: onHistoryStressChange() - Records: " + (list != null ? list.size() : 0));
         }
     };
 
@@ -1133,6 +1182,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
         
         if (bleClient != null) {
             try {
+                Log.i("Mahdi", "SEND: cancelScan()");
                 bleClient.cancelScan();
             } catch (Exception e) {
                 Log.e(TAG, "Error canceling scan: " + e.getMessage());
@@ -1166,6 +1216,7 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
     public void onDetachedFromEngine(@NonNull FlutterPluginBinding binding) {
         if (bleConnection != null) {
             stopAllMeasurements();
+            Log.i("Mahdi", "SEND: close() - Cleanup disconnect");
             bleConnection.close();
         }
         cleanupResources();
