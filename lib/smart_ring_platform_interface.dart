@@ -82,6 +82,20 @@ abstract class SmartRingPlatform extends PlatformInterface {
   Stream<num> get heartRateTimingIntervalStream;
   Stream<num> get hrvTimingIntervalStream;
   Stream<num> get bloodOxygenTimingIntervalStream;
+
+  // ==================== Temperature Timing Methods ====================
+  Future<Either<SmartRingFailure, Unit>> enableTimingTemp();
+  Future<Either<SmartRingFailure, Unit>> disableTimingTemp();
+  Future<Either<SmartRingFailure, Unit>> queryTimingTempState();
+  Future<Either<SmartRingFailure, Unit>> queryHistoryTemp({String? day});
+
+  // ==================== Settings Methods ====================
+  Future<Either<SmartRingFailure, Unit>> querySettingInfo();
+  Stream<SettingInfo> get settingInfoStream;
+
+  // ==================== Wear State Methods ====================
+  Future<Either<SmartRingFailure, Unit>> setWearStateListener();
+  Stream<bool> get wearStateStream;
 }
 
 /// Represents a measurement error
@@ -199,6 +213,27 @@ class BatteryWarning {
       level: json['level'] as num? ?? 0,
       charging: json['charging'] as bool? ?? false,
       message: json['message'] as String? ?? 'Battery level critical',
+    );
+  }
+}
+
+/// Represents device setting information
+class SettingInfo {
+  final String color;
+  final String size;
+  final String type;
+
+  SettingInfo({
+    required this.color,
+    required this.size,
+    required this.type,
+  });
+
+  factory SettingInfo.fromJson(Map<String, dynamic> json) {
+    return SettingInfo(
+      color: json['color'] as String? ?? 'unknown',
+      size: json['size'] as String? ?? 'unknown',
+      type: json['type'] as String? ?? 'unknown',
     );
   }
 }

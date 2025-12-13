@@ -10,7 +10,8 @@ export 'smart_ring_platform_interface.dart'
         MeasurementStatus,
         ScannedDevice,
         ConnectionState,
-        BatteryWarning;
+        BatteryWarning,
+        SettingInfo;
 export 'smart_ring_errors.dart'
     show
         Failure,
@@ -202,4 +203,49 @@ class SmartRing {
   /// Stream of blood oxygen timing interval updates (using num type)
   Stream<num> get bloodOxygenTimingIntervalStream =>
       _platform.bloodOxygenTimingIntervalStream;
+
+  // ==================== Temperature Timing Methods ====================
+
+  /// Enable automatic temperature measurement (every 30 minutes)
+  Future<Either<SmartRingFailure, Unit>> enableTimingTemp() {
+    return _platform.enableTimingTemp();
+  }
+
+  /// Disable automatic temperature measurement
+  Future<Either<SmartRingFailure, Unit>> disableTimingTemp() {
+    return _platform.disableTimingTemp();
+  }
+
+  /// Query if automatic temperature measurement is enabled
+  Future<Either<SmartRingFailure, Unit>> queryTimingTempState() {
+    return _platform.queryTimingTempState();
+  }
+
+  /// Query historical temperature data
+  ///
+  /// [day] - Optional day parameter (e.g., "TODAY", "YESTERDAY", "DAY_0", "DAY_1", etc.)
+  ///         If not provided, defaults to today
+  Future<Either<SmartRingFailure, Unit>> queryHistoryTemp({String? day}) {
+    return _platform.queryHistoryTemp(day: day);
+  }
+
+  // ==================== Settings Methods ====================
+
+  /// Query device setting information (color, size, type)
+  Future<Either<SmartRingFailure, Unit>> querySettingInfo() {
+    return _platform.querySettingInfo();
+  }
+
+  /// Stream of device setting information updates
+  Stream<SettingInfo> get settingInfoStream => _platform.settingInfoStream;
+
+  // ==================== Wear State Methods ====================
+
+  /// Set up wear state listener (automatically notifies when ring is put on/off)
+  Future<Either<SmartRingFailure, Unit>> setWearStateListener() {
+    return _platform.setWearStateListener();
+  }
+
+  /// Stream of wear state changes (true = wearing, false = not wearing)
+  Stream<bool> get wearStateStream => _platform.wearStateStream;
 }

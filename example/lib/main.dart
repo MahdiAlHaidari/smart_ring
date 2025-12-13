@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
 import 'dart:async';
+import 'direct_ble_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:fpdart/fpdart.dart' hide State;
 import 'package:smart_ring/smart_ring.dart' hide ConnectionState;
 import 'package:smart_ring/smart_ring.dart' as smart_ring show ConnectionState;
@@ -56,6 +57,10 @@ class _SmartRingTesterState extends State<SmartRingTester> {
   MeasurementStatus? _measurementStatus;
   bool _isMeasuring = false;
   String? _lastError;
+
+  // Settings and Wear State
+  SettingInfo? _settingInfo;
+  bool? _isWearing;
 
   // Timing
   bool? _temperatureTimingState;
@@ -213,6 +218,23 @@ class _SmartRingTesterState extends State<SmartRingTester> {
         setState(() => _bloodOxygenTimingInterval = interval);
       }),
     );
+
+    // Settings and Wear State streams
+    _subscriptions.add(
+      _smartRing.settingInfoStream.listen((settingInfo) {
+        setState(() => _settingInfo = settingInfo);
+      }),
+    );
+
+    _subscriptions.add(
+      _smartRing.wearStateStream.listen((isWearing) {
+        setState(() => _isWearing = isWearing);
+        _showSnackBar(
+          isWearing ? 'Ring is being worn' : 'Ring is not being worn',
+          isError: false,
+        );
+      }),
+    );
   }
 
   void _showSnackBar(String message, {required bool isError}) {
@@ -310,6 +332,74 @@ class _SmartRingTesterState extends State<SmartRingTester> {
     );
   }
 
+  // Temperature timing methods
+  Future<void> _enableTimingTemp() async {
+    final result = await _smartRing.enableTimingTemp();
+    result.fold(
+      (failure) => _showSnackBar(
+        'Enable timing temp failed: ${failure.message}',
+        isError: true,
+      ),
+      (_) => _showSnackBar('Timing temperature enabled', isError: false),
+    );
+  }
+
+  Future<void> _disableTimingTemp() async {
+    final result = await _smartRing.disableTimingTemp();
+    result.fold(
+      (failure) => _showSnackBar(
+        'Disable timing temp failed: ${failure.message}',
+        isError: true,
+      ),
+      (_) => _showSnackBar('Timing temperature disabled', isError: false),
+    );
+  }
+
+  Future<void> _queryTimingTempState() async {
+    final result = await _smartRing.queryTimingTempState();
+    result.fold(
+      (failure) => _showSnackBar(
+        'Query timing temp state failed: ${failure.message}',
+        isError: true,
+      ),
+      (_) => _showSnackBar('Timing temp state requested', isError: false),
+    );
+  }
+
+  Future<void> _queryHistoryTemp() async {
+    final result = await _smartRing.queryHistoryTemp();
+    result.fold(
+      (failure) => _showSnackBar(
+        'Query history temp failed: ${failure.message}',
+        isError: true,
+      ),
+      (_) => _showSnackBar('History temperature requested', isError: false),
+    );
+  }
+
+  // Settings and wear state methods
+  Future<void> _querySettingInfo() async {
+    final result = await _smartRing.querySettingInfo();
+    result.fold(
+      (failure) => _showSnackBar(
+        'Query setting info failed: ${failure.message}',
+        isError: true,
+      ),
+      (_) => _showSnackBar('Setting info requested', isError: false),
+    );
+  }
+
+  Future<void> _setWearStateListener() async {
+    final result = await _smartRing.setWearStateListener();
+    result.fold(
+      (failure) => _showSnackBar(
+        'Set wear state listener failed: ${failure.message}',
+        isError: true,
+      ),
+      (_) => _showSnackBar('Wear state listener enabled', isError: false),
+    );
+  }
+
   @override
   void dispose() {
     for (var subscription in _subscriptions) {
@@ -324,6 +414,15 @@ class _SmartRingTesterState extends State<SmartRingTester> {
       appBar: AppBar(
         title: const Text('Smart Ring Tester'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.bluetooth),
+            tooltip: 'Direct BLE screen',
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const DirectBleScreen())),
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -509,22 +608,94 @@ class _SmartRingTesterState extends State<SmartRingTester> {
               ],
             ),
 
+            // Temperature Timing Section
+            _buildSection(
+              title: 'Temperature Timing',
+              children: [
+                if (_temperature != null)
+                  _buildInfoCard(
+                    'Last Temperature',
+                    '${_temperature!.toStringAsFixed(1)} °C',
+                    color: Colors.orange,
+                  ),
+                if (_temperatureTimingState != null)
+                  _buildInfoCard(
+                    'Timing State',
+                    _temperatureTimingState! ? 'Enabled' : 'Disabled',
+                    color: _temperatureTimingState!
+                        ? Colors.green
+                        : Colors.grey,
+                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: _enableTimingTemp,
+                      icon: const Icon(Icons.play_arrow),
+                      label: const Text('Enable Timing'),
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: _disableTimingTemp,
+                      icon: const Icon(Icons.stop),
+                      label: const Text('Disable Timing'),
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: _queryTimingTempState,
+                      icon: const Icon(Icons.info),
+                      label: const Text('Query State'),
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: _queryHistoryTemp,
+                      icon: const Icon(Icons.history),
+                      label: const Text('Query History'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+
+            // Settings and Wear State Section
+            _buildSection(
+              title: 'Device Info & Wear State',
+              children: [
+                if (_settingInfo != null)
+                  Column(
+                    children: [
+                      _buildInfoCard('Color', _settingInfo!.color),
+                      _buildInfoCard('Size', _settingInfo!.size),
+                      _buildInfoCard('Type', _settingInfo!.type),
+                    ],
+                  ),
+                if (_isWearing != null)
+                  _buildInfoCard(
+                    'Wear State',
+                    _isWearing! ? 'Wearing' : 'Not Wearing',
+                    color: _isWearing! ? Colors.green : Colors.grey,
+                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: _querySettingInfo,
+                      icon: const Icon(Icons.settings),
+                      label: const Text('Get Device Info'),
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: _setWearStateListener,
+                      icon: const Icon(Icons.watch),
+                      label: const Text('Enable Wear Listener'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+
             // Measurements Section
             _buildSection(
               title: 'Measurements',
               children: [
-                // Temperature
-                _buildMeasurementCard(
-                  'Temperature',
-                  _temperature?.toStringAsFixed(1) ?? 'N/A',
-                  '°C',
-                  Icons.thermostat,
-                  () => _startMeasurement(
-                    _smartRing.startTemperatureMeasurement,
-                    'Temperature',
-                  ),
-                ),
-
                 // Heart Rate
                 _buildMeasurementCard(
                   'Heart Rate',

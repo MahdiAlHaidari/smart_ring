@@ -129,3 +129,12 @@ The HCI log will show:
 - Some devices may require root access to retrieve logs from `/data/misc/bluetooth/`
 - HCI logging may impact Bluetooth performance slightly
 
+
+
+
+
+
+
+
+
+

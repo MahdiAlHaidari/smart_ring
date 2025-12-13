@@ -38,6 +38,10 @@ import com.crrepa.ble.conn.listener.CRPHeartRateChangeListener;
 import com.crrepa.ble.conn.listener.CRPHrvChangeListener;
 import com.crrepa.ble.conn.listener.CRPStressChangeListener;
 import com.crrepa.ble.conn.listener.CRPTempChangeListener;
+import com.crrepa.ble.conn.listener.CRPWearStateChangeListener;
+import com.crrepa.ble.conn.bean.CRPSettingInfo;
+import com.crrepa.ble.conn.callback.CRPSettingCallback;
+import com.crrepa.ble.conn.type.CRPHistoryDay;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -212,6 +216,128 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
                 result.success(null);
                 break;
 
+            // Temperature timing functions
+            case "enableTimingTemp":
+                if (bleConnection != null && lastConnectionState == 2) {
+                    try {
+                        Log.i("Mahdi", "SEND: enableTimingTemp()");
+                        bleConnection.enableTimingTemp();
+                        result.success(null);
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error enabling timing temp: " + e.getMessage());
+                        result.error("TEMP_ERROR", "Failed to enable timing temp: " + e.getMessage(), null);
+                    }
+                } else {
+                    result.error("NO_CONNECTION", "Device not connected", null);
+                }
+                break;
+
+            case "disableTimingTemp":
+                if (bleConnection != null && lastConnectionState == 2) {
+                    try {
+                        Log.i("Mahdi", "SEND: disableTimingTemp()");
+                        bleConnection.disableTimingTemp();
+                        result.success(null);
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error disabling timing temp: " + e.getMessage());
+                        result.error("TEMP_ERROR", "Failed to disable timing temp: " + e.getMessage(), null);
+                    }
+                } else {
+                    result.error("NO_CONNECTION", "Device not connected", null);
+                }
+                break;
+
+            case "queryTimingTempState":
+                if (bleConnection != null && lastConnectionState == 2) {
+                    try {
+                        Log.i("Mahdi", "SEND: queryTimingTempState()");
+                        bleConnection.queryTimingTempState();
+                        result.success(null);
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error querying timing temp state: " + e.getMessage());
+                        result.error("TEMP_ERROR", "Failed to query timing temp state: " + e.getMessage(), null);
+                    }
+                } else {
+                    result.error("NO_CONNECTION", "Device not connected", null);
+                }
+                break;
+
+            case "queryHistoryTemp":
+                if (bleConnection != null && lastConnectionState == 2) {
+                    try {
+                        // Get date from arguments, default to today
+                        // CRPHistoryDay is an enum, common values: TODAY, YESTERDAY, DAY_1, DAY_2, etc.
+                        Map<String, Object> args = call.arguments();
+                        CRPHistoryDay historyDay = CRPHistoryDay.TODAY; // Default to today
+                        
+                        if (args != null && args.containsKey("dayOffset")) {
+                            // If dayOffset is provided (0 = today, 1 = yesterday, etc.)
+                            int dayOffset = (Integer) args.get("dayOffset");
+                            try {
+                                // Try to get enum value by name (DAY_0, DAY_1, etc.)
+                                historyDay = CRPHistoryDay.valueOf("DAY_" + dayOffset);
+                            } catch (IllegalArgumentException e) {
+                                // If DAY_X doesn't exist, fall back to TODAY
+                                Log.w(TAG, "DAY_" + dayOffset + " not found, using TODAY");
+                                historyDay = CRPHistoryDay.TODAY;
+                            }
+                        } else if (args != null && args.containsKey("day")) {
+                            // If specific day enum name is provided (e.g., "TODAY", "YESTERDAY")
+                            String dayName = (String) args.get("day");
+                            try {
+                                historyDay = CRPHistoryDay.valueOf(dayName.toUpperCase());
+                            } catch (IllegalArgumentException e) {
+                                Log.w(TAG, "Day enum '" + dayName + "' not found, using TODAY");
+                                historyDay = CRPHistoryDay.TODAY;
+                            }
+                        }
+                        
+                        Log.i("Mahdi", "SEND: queryHistoryTemp() - Day: " + historyDay.name());
+                        bleConnection.queryHistoryTemp(historyDay);
+                        result.success(null);
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error querying history temp: " + e.getMessage());
+                        e.printStackTrace();
+                        result.error("TEMP_ERROR", "Failed to query history temp: " + e.getMessage(), null);
+                    }
+                } else {
+                    result.error("NO_CONNECTION", "Device not connected", null);
+                }
+                break;
+
+            // Settings functions
+            case "querySettingInfo":
+                if (bleConnection != null && lastConnectionState == 2) {
+                    try {
+                        Log.i("Mahdi", "SEND: querySettingInfo()");
+                        bleConnection.querySettingInfo(settingCallback);
+                        result.success(null);
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error querying setting info: " + e.getMessage());
+                        result.error("SETTING_ERROR", "Failed to query setting info: " + e.getMessage(), null);
+                    }
+                } else {
+                    result.error("NO_CONNECTION", "Device not connected", null);
+                }
+                break;
+
+            // Wearing status - according to PDF, it's only a listener (no query method)
+            // The listener will automatically notify when wear state changes
+            case "setWearStateListener":
+                if (bleConnection != null && lastConnectionState == 2) {
+                    try {
+                        Log.i("Mahdi", "SEND: setWearStateChangeListener()");
+                        bleConnection.setWearStateChangeListener(wearStateChangeListener);
+                        result.success(null);
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error setting wear state listener: " + e.getMessage());
+                        result.error("WEAR_STATE_ERROR", "Failed to set wear state listener: " + e.getMessage(), null);
+                    }
+                } else {
+                    result.error("NO_CONNECTION", "Device not connected", null);
+                }
+                break;
+
             default:
                 result.notImplemented();
                 break;
@@ -334,13 +460,14 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
     private void startListeners() {
         if (bleConnection != null) {
             try {
-                Log.i("Mahdi", "SEND: Setting up listeners (battery, temperature, HRV, heart rate, stress, blood oxygen)");
+                Log.i("Mahdi", "SEND: Setting up listeners (battery, temperature, HRV, heart rate, stress, blood oxygen, wear state)");
                 bleConnection.setBatteryListener(batteryListener);
                 bleConnection.setTempChangeListener(temperatureChangeListener);
                 bleConnection.setHrvChangeListener(hrvChangeListener);
                 bleConnection.setHeartRateChangeListener(heartRateChangeListener);
                 bleConnection.setStressChangeListener(stressChangeListener);
                 bleConnection.setBloodOxygenChangeListener(bloodOxygenChangeListener);
+                bleConnection.setWearStateChangeListener(wearStateChangeListener);
             } catch (Exception e) {
                 Log.e(TAG, "Error setting listeners: " + e.getMessage());
             }
@@ -922,25 +1049,35 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
                 // Cancel timeout since we got a response
                 timeoutHandler.removeCallbacksAndMessages(null);
 
-                // Get the first valid temperature reading (current measurement)
+                // Get the last valid temperature reading before null (most recent measurement)
                 Float currentTemperature = null;
-                for (Float temperature : tempList) {
-                    if (temperature != null && temperature != 0.0f) {
-                        currentTemperature = temperature;
-                        lastNonNullTemperature = temperature;
-                        break;
+                if (tempList != null && !tempList.isEmpty()) {
+                    // Iterate in reverse to get the last non-null value
+                    for (int i = tempList.size() - 1; i >= 0; i--) {
+                        Float temperature = tempList.get(i);
+                        if (temperature != null && temperature != 0.0f) {
+                            currentTemperature = temperature;
+                            lastNonNullTemperature = temperature;
+                            Log.i("Mahdi", "RECEIVE: Last valid temperature found at index " + i + ": " + temperature);
+                            break;
+                        }
                     }
                 }
                 
-                try {
-                    Log.i("Mahdi", "SEND: disableTimingTemp() - Auto-stop after receiving data");
-                    bleConnection.disableTimingTemp();
-                } catch (Exception e) {
-                    Log.e(TAG, "Error disabling temperature timing: " + e.getMessage());
+                // Only stop timing temp if we're in an active measurement mode
+                // Don't stop if we're just querying history (isMeasuringTemperature will be false)
+                if (isMeasuringTemperature) {
+                    try {
+                        Log.i("Mahdi", "SEND: disableTimingTemp() - Auto-stop after receiving measurement data");
+                        bleConnection.disableTimingTemp();
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error disabling temperature timing: " + e.getMessage());
+                    }
+                    isMeasuringTemperature = false;
+                    sendMeasurementStatusUpdate();
+                } else {
+                    Log.i("Mahdi", "RECEIVE: onHistoryTempChange() - History query result, keeping timing temp enabled");
                 }
-                
-                isMeasuringTemperature = false;
-                sendMeasurementStatusUpdate();
 
                 if (currentTemperature != null) {
                     sendToFlutter("bodyTemperature", String.format("%.1f", currentTemperature));
@@ -1173,6 +1310,110 @@ public class SmartRingPlugin implements FlutterPlugin, MethodCallHandler {
         public void onHistoryStressChange(List<CRPHistoryStressInfo> list) {
             Log.d(TAG, "History stress data received");
             Log.i("Mahdi", "RECEIVE: onHistoryStressChange() - Records: " + (list != null ? list.size() : 0));
+        }
+    };
+
+    /////////////////////////Wear State Listener////////////////////////
+    private CRPWearStateChangeListener wearStateChangeListener = new CRPWearStateChangeListener() {
+        @Override
+        public void onWearStateChange(boolean isWearing) {
+            Log.d(TAG, "Wear state changed: " + (isWearing ? "Wearing" : "Not wearing"));
+            Log.i("Mahdi", "RECEIVE: onWearStateChange() - IsWearing: " + isWearing);
+            
+            try {
+                Map<String, Object> wearStateMap = new HashMap<>();
+                wearStateMap.put("isWearing", isWearing);
+                String wearStateJson = new JSONObject(wearStateMap).toString();
+                sendToFlutter("wearStateChange", wearStateJson);
+            } catch (Exception e) {
+                Log.e(TAG, "Error sending wear state to Flutter: " + e.getMessage());
+            }
+        }
+    };
+
+    /////////////////////////Setting Callback////////////////////////
+    private CRPSettingCallback settingCallback = new CRPSettingCallback() {
+        @Override
+        public void onSetting(CRPSettingInfo settingInfo) {
+            Log.d(TAG, "Setting info received");
+            try {
+                if (settingInfo != null) {
+                    // Log the object's toString() to see all fields
+                    Log.i("Mahdi", "RECEIVE: onSetting() - Object toString: " + settingInfo.toString());
+                    
+                    // Use reflection to inspect all fields
+                    try {
+                        Class<?> clazz = settingInfo.getClass();
+                        Log.i("Mahdi", "RECEIVE: onSetting() - Class: " + clazz.getName());
+                        
+                        // Log all declared fields
+                        java.lang.reflect.Field[] fields = clazz.getDeclaredFields();
+                        Log.i("Mahdi", "RECEIVE: onSetting() - Fields count: " + fields.length);
+                        for (java.lang.reflect.Field field : fields) {
+                            field.setAccessible(true);
+                            Object value = field.get(settingInfo);
+                            Log.i("Mahdi", "RECEIVE: onSetting() - Field: " + field.getName() + " = " + value + " (type: " + field.getType().getName() + ")");
+                        }
+                        
+                        // Log all declared methods
+                        java.lang.reflect.Method[] methods = clazz.getDeclaredMethods();
+                        Log.i("Mahdi", "RECEIVE: onSetting() - Methods count: " + methods.length);
+                        for (java.lang.reflect.Method method : methods) {
+                            if (method.getName().startsWith("get")) {
+                                Log.i("Mahdi", "RECEIVE: onSetting() - Method: " + method.getName() + " returns " + method.getReturnType().getName());
+                            }
+                        }
+                    } catch (Exception reflectionEx) {
+                        Log.e(TAG, "Error inspecting settingInfo with reflection: " + reflectionEx.getMessage());
+                    }
+                    
+                    // Try to get values with proper type handling
+                    Object colorObj = null;
+                    Object sizeObj = null;
+                    Object typeObj = null;
+                    
+                    try {
+                        colorObj = settingInfo.getColor();
+                        Log.i("Mahdi", "RECEIVE: onSetting() - getColor() returned: " + colorObj + " (type: " + (colorObj != null ? colorObj.getClass().getName() : "null") + ")");
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error calling getColor(): " + e.getMessage());
+                    }
+                    
+                    try {
+                        sizeObj = settingInfo.getSize();
+                        Log.i("Mahdi", "RECEIVE: onSetting() - getSize() returned: " + sizeObj + " (type: " + (sizeObj != null ? sizeObj.getClass().getName() : "null") + ")");
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error calling getSize(): " + e.getMessage());
+                    }
+                    
+                    try {
+                        typeObj = settingInfo.getType();
+                        Log.i("Mahdi", "RECEIVE: onSetting() - getType() returned: " + typeObj + " (type: " + (typeObj != null ? typeObj.getClass().getName() : "null") + ")");
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error calling getType(): " + e.getMessage());
+                    }
+                    
+                    // Convert to strings safely
+                    String color = colorObj != null ? String.valueOf(colorObj) : "unknown";
+                    String size = sizeObj != null ? String.valueOf(sizeObj) : "unknown";
+                    String type = typeObj != null ? String.valueOf(typeObj) : "unknown";
+                    
+                    Log.i("Mahdi", "RECEIVE: onSetting() - Parsed values - Color: " + color + ", Size: " + size + ", Type: " + type);
+                    
+                    Map<String, Object> settingMap = new HashMap<>();
+                    settingMap.put("color", color);
+                    settingMap.put("size", size);
+                    settingMap.put("type", type);
+                    String settingJson = new JSONObject(settingMap).toString();
+                    sendToFlutter("settingInfo", settingJson);
+                } else {
+                    Log.w(TAG, "Setting info is null");
+                    Log.i("Mahdi", "RECEIVE: onSetting() - Info: null");
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Error processing setting info: " + e.getMessage());
+                e.printStackTrace();
+            }
         }
     };
 

@@ -38,6 +38,8 @@ class MethodChannelSmartRing extends SmartRingPlatform {
   final _hrvTimingIntervalController = StreamController<num>.broadcast();
   final _bloodOxygenTimingIntervalController =
       StreamController<num>.broadcast();
+  final _settingInfoController = StreamController<SettingInfo>.broadcast();
+  final _wearStateController = StreamController<bool>.broadcast();
 
   StreamSubscription<dynamic>? _eventSubscription;
 
@@ -141,6 +143,29 @@ class MethodChannelSmartRing extends SmartRingPlatform {
         case 'bloodOxygenTimingInterval':
           _addIfNum(data, _bloodOxygenTimingIntervalController);
           break;
+        case 'settingInfo':
+          _parseJsonAndAdd<SettingInfo>(
+            data,
+            SettingInfo.fromJson,
+            _settingInfoController,
+          );
+          break;
+        case 'wearStateChange':
+          if (data is String) {
+            try {
+              final json = jsonDecode(data) as Map<String, dynamic>;
+              final isWearing = json['isWearing'] as bool? ?? false;
+              _wearStateController.add(isWearing);
+            } catch (e) {
+              debugPrint('Error parsing wear state: $e');
+            }
+          } else if (data is Map) {
+            final isWearing = data['isWearing'] as bool? ?? false;
+            _wearStateController.add(isWearing);
+          } else if (data is bool) {
+            _wearStateController.add(data);
+          }
+          break;
       }
     } catch (e) {
       debugPrint('Error processing event: $e');
@@ -159,9 +184,16 @@ class MethodChannelSmartRing extends SmartRingPlatform {
     T Function(Map<String, dynamic>) fromJson,
     StreamController<T> controller,
   ) {
-    if (data is! String) return;
     try {
-      final json = jsonDecode(data) as Map<String, dynamic>;
+      Map<String, dynamic> json;
+      if (data is String) {
+        json = jsonDecode(data) as Map<String, dynamic>;
+      } else if (data is Map) {
+        json = Map<String, dynamic>.from(data);
+      } else {
+        debugPrint('Error: Expected String or Map, got ${data.runtimeType}');
+        return;
+      }
       controller.add(fromJson(json));
     } catch (e) {
       debugPrint('Error parsing JSON: $e');
@@ -678,6 +710,98 @@ class MethodChannelSmartRing extends SmartRingPlatform {
   Stream<num> get bloodOxygenTimingIntervalStream =>
       _bloodOxygenTimingIntervalController.stream;
 
+  @override
+  Future<Either<SmartRingFailure, Unit>> enableTimingTemp() async {
+    try {
+      await methodChannel.invokeMethod('enableTimingTemp');
+      return const Right(unit);
+    } catch (e) {
+      return _handleError<Unit>(
+        e,
+        'enableTimingTemp',
+        SmartRingFailureType.temperature,
+      );
+    }
+  }
+
+  @override
+  Future<Either<SmartRingFailure, Unit>> disableTimingTemp() async {
+    try {
+      await methodChannel.invokeMethod('disableTimingTemp');
+      return const Right(unit);
+    } catch (e) {
+      return _handleError<Unit>(
+        e,
+        'disableTimingTemp',
+        SmartRingFailureType.temperature,
+      );
+    }
+  }
+
+  @override
+  Future<Either<SmartRingFailure, Unit>> queryTimingTempState() async {
+    try {
+      await methodChannel.invokeMethod('queryTimingTempState');
+      return const Right(unit);
+    } catch (e) {
+      return _handleError<Unit>(
+        e,
+        'queryTimingTempState',
+        SmartRingFailureType.temperature,
+      );
+    }
+  }
+
+  @override
+  Future<Either<SmartRingFailure, Unit>> queryHistoryTemp({String? day}) async {
+    try {
+      await methodChannel.invokeMethod('queryHistoryTemp', {
+        if (day != null) 'day': day,
+      });
+      return const Right(unit);
+    } catch (e) {
+      return _handleError<Unit>(
+        e,
+        'queryHistoryTemp',
+        SmartRingFailureType.temperature,
+      );
+    }
+  }
+
+  @override
+  Future<Either<SmartRingFailure, Unit>> querySettingInfo() async {
+    try {
+      await methodChannel.invokeMethod('querySettingInfo');
+      return const Right(unit);
+    } catch (e) {
+      return _handleError<Unit>(
+        e,
+        'querySettingInfo',
+        SmartRingFailureType.unknown,
+      );
+    }
+  }
+
+  @override
+  Stream<SettingInfo> get settingInfoStream => _settingInfoController.stream;
+
+  @override
+  Future<Either<SmartRingFailure, Unit>> setWearStateListener() async {
+    try {
+      await methodChannel.invokeMethod('setWearStateListener');
+      return const Right(unit);
+    } catch (e) {
+      return _handleError<Unit>(
+        e,
+        'setWearStateListener',
+        SmartRingFailureType.unknown,
+      );
+    }
+  }
+
+  @override
+  Stream<bool> get wearStateStream => _wearStateController.stream;
+
   void dispose() {
     _eventSubscription?.cancel();
     _temperatureController.close();
@@ -699,5 +823,7 @@ class MethodChannelSmartRing extends SmartRingPlatform {
     _heartRateTimingIntervalController.close();
     _hrvTimingIntervalController.close();
     _bloodOxygenTimingIntervalController.close();
+    _settingInfoController.close();
+    _wearStateController.close();
   }
 }
